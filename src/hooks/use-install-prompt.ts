@@ -16,7 +16,7 @@ export function useInstallPrompt() {
 
     // Check if already installed
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches
-      || (window.navigator as any).standalone === true;
+      || ("standalone" in window.navigator && (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
     setIsInstalled(isStandalone);
 
     const handler = (e: Event) => {

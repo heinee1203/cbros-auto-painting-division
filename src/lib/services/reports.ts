@@ -13,7 +13,7 @@ export interface DateRange {
 export interface DailySalesRow {
   invoiceNumber: string;
   customerName: string;
-  vehiclePlate: string;
+  vehicle: string;
   method: string;
   amount: number; // centavos
   receivedBy: string;
@@ -30,13 +30,13 @@ export interface DailySalesReport {
 export interface ReceivablesRow {
   invoiceNumber: string;
   customerName: string;
-  vehiclePlate: string;
-  invoiceDate: string;
+  vehicle: string;
+  date: string;
   total: number;
   paid: number;
   balance: number;
   ageDays: number;
-  isInsurance: boolean;
+  type: string;
 }
 export interface ReceivablesAgingReport {
   invoices: ReceivablesRow[];
@@ -46,11 +46,12 @@ export interface ReceivablesAgingReport {
 
 // 3. Job Status Report
 export interface JobStatusReport {
-  byStage: { stage: string; count: number }[];
+  stages: { stage: string; count: number; percentage: number }[];
   overdueJobs: {
-    jobOrderNumber: string;
+    jobNumber: string;
     customerName: string;
-    targetDate: string;
+    vehicle: string;
+    stage: string;
     daysOverdue: number;
   }[];
   totalActive: number;
@@ -63,7 +64,7 @@ export interface TechUtilRow {
   role: string;
   availableHours: number;
   loggedHours: number;
-  utilizationPercent: number;
+  utilizationPct: number;
   overtimeHours: number;
 }
 export interface TechUtilizationReport {
@@ -92,9 +93,9 @@ export interface ServiceRevenueReport {
 export interface PartsUsageRow {
   description: string;
   partNumber: string | null;
-  totalQuantity: number;
+  quantity: number;
   totalCost: number;
-  frequency: number;
+  timesUsed: number;
 }
 export interface PartsUsageReport {
   parts: PartsUsageRow[];
@@ -108,22 +109,25 @@ export interface CustomerReportRow {
   name: string;
   jobCount: number;
   totalSpend: number;
-  isNew: boolean;
+  customerType: string;
 }
 export interface CustomerReport {
   customers: CustomerReportRow[];
-  newCustomerCount: number;
-  returningCount: number;
-  returningRate: number;
+  summary: {
+    totalCustomers: number;
+    newCustomers: number;
+    returningCustomers: number;
+    totalRevenue: number;
+  };
 }
 
 // 8. Warranty Claims Report
 export interface WarrantyClaimRow {
-  claimDate: string;
+  date: string;
   description: string;
-  resolution: string | null;
+  resolution: string;
   status: string;
-  linkedJO: string | null;
+  linkedJO: string;
 }
 export interface WarrantyClaimsReport {
   claims: WarrantyClaimRow[];
@@ -132,7 +136,7 @@ export interface WarrantyClaimsReport {
 
 // 9. Insurance Receivables Report
 export interface InsuranceReceivableRow {
-  insuranceCompany: string;
+  company: string;
   invoiceNumber: string;
   customerName: string;
   total: number;
@@ -210,7 +214,7 @@ export async function getDailySalesReport(
   const rows: DailySalesRow[] = payments.map((p) => ({
     invoiceNumber: p.invoice.invoiceNumber,
     customerName: `${p.invoice.jobOrder.customer.firstName} ${p.invoice.jobOrder.customer.lastName}`,
-    vehiclePlate: p.invoice.jobOrder.vehicle.plateNumber,
+    vehicle: p.invoice.jobOrder.vehicle.plateNumber,
     method: p.method,
     amount: p.amount,
     receivedBy: p.createdBy ? (userMap.get(p.createdBy) ?? "Unknown") : "System",
@@ -270,13 +274,13 @@ export async function getReceivablesAgingReport(
     return {
       invoiceNumber: inv.invoiceNumber,
       customerName: `${inv.jobOrder.customer.firstName} ${inv.jobOrder.customer.lastName}`,
-      vehiclePlate: inv.jobOrder.vehicle.plateNumber,
-      invoiceDate: inv.createdAt.toISOString().slice(0, 10),
+      vehicle: inv.jobOrder.vehicle.plateNumber,
+      date: inv.createdAt.toISOString().slice(0, 10),
       total: inv.grandTotal,
       paid: inv.totalPaid,
       balance: inv.balanceDue,
       ageDays,
-      isInsurance: inv.jobOrder.isInsuranceJob,
+      type: inv.jobOrder.isInsuranceJob ? "Insurance" : "Regular",
     };
   });
 
@@ -323,9 +327,11 @@ export async function getJobStatusReport(
   for (const j of jobs) {
     stageCounts[j.status] = (stageCounts[j.status] ?? 0) + 1;
   }
-  const byStage = Object.entries(stageCounts).map(([stage, count]) => ({
+  const totalActive = jobs.length;
+  const stages = Object.entries(stageCounts).map(([stage, count]) => ({
     stage,
     count,
+    percentage: totalActive > 0 ? (count / totalActive) * 100 : 0,
   }));
 
   // Overdue jobs (past targetCompletionDate, not released/cancelled)
@@ -336,15 +342,17 @@ export async function getJobStatusReport(
     },
     include: {
       customer: { select: { firstName: true, lastName: true } },
+      vehicle: { select: { plateNumber: true } },
     },
   });
 
   const overdueJobs = overdueJobsList
     .filter((j) => j.targetCompletionDate !== null)
     .map((j) => ({
-      jobOrderNumber: j.jobOrderNumber,
+      jobNumber: j.jobOrderNumber,
       customerName: `${j.customer.firstName} ${j.customer.lastName}`,
-      targetDate: j.targetCompletionDate!.toISOString().slice(0, 10),
+      vehicle: j.vehicle.plateNumber,
+      stage: j.status,
       daysOverdue: Math.floor(
         (now.getTime() - j.targetCompletionDate!.getTime()) /
           (1000 * 60 * 60 * 24)
@@ -352,9 +360,9 @@ export async function getJobStatusReport(
     }));
 
   return {
-    byStage,
+    stages,
     overdueJobs,
-    totalActive: jobs.length,
+    totalActive,
     totalOverdue: overdueJobs.length,
   };
 }
@@ -415,7 +423,7 @@ export async function getTechUtilizationReport(
       role: tech.role,
       availableHours: availableHoursPerTech,
       loggedHours,
-      utilizationPercent,
+      utilizationPct: utilizationPercent,
       overtimeHours,
     });
 
@@ -507,9 +515,9 @@ export async function getPartsUsageReport(
     string,
     {
       partNumber: string | null;
-      totalQuantity: number;
+      quantity: number;
       totalCost: number;
-      frequency: number;
+      timesUsed: number;
     }
   > = {};
 
@@ -518,14 +526,14 @@ export async function getPartsUsageReport(
     if (!partsMap[key]) {
       partsMap[key] = {
         partNumber: m.partNumber,
-        totalQuantity: 0,
+        quantity: 0,
         totalCost: 0,
-        frequency: 0,
+        timesUsed: 0,
       };
     }
-    partsMap[key].totalQuantity += m.quantity;
+    partsMap[key].quantity += m.quantity;
     partsMap[key].totalCost += m.actualCost;
-    partsMap[key].frequency += 1;
+    partsMap[key].timesUsed += 1;
     // Keep the most recent partNumber if available
     if (m.partNumber) {
       partsMap[key].partNumber = m.partNumber;
@@ -631,16 +639,23 @@ export async function getCustomerReport(
       name: data.name,
       jobCount: data.jobIds.size,
       totalSpend: data.totalSpend,
-      isNew: newCustomerIds.has(cId),
+      customerType: newCustomerIds.has(cId) ? "New" : "Returning",
     }))
     .sort((a, b) => b.totalSpend - a.totalSpend);
 
-  const newCustomerCount = customers.filter((c) => c.isNew).length;
-  const returningCount = customers.filter((c) => !c.isNew).length;
-  const total = customers.length;
-  const returningRate = total > 0 ? (returningCount / total) * 100 : 0;
+  const newCustomers = customers.filter((c) => c.customerType === "New").length;
+  const returningCustomers = customers.filter((c) => c.customerType === "Returning").length;
+  const totalRevenue = customers.reduce((sum, c) => sum + c.totalSpend, 0);
 
-  return { customers, newCustomerCount, returningCount, returningRate };
+  return {
+    customers,
+    summary: {
+      totalCustomers: customers.length,
+      newCustomers,
+      returningCustomers,
+      totalRevenue,
+    },
+  };
 }
 
 // ============================================================================
@@ -683,13 +698,13 @@ export async function getWarrantyClaimsReport(
     // Derive status: if resolvedDate is set, it's resolved; otherwise pending
     const status = c.resolvedDate ? "RESOLVED" : "PENDING";
     return {
-      claimDate: c.claimDate.toISOString().slice(0, 10),
+      date: c.claimDate.toISOString().slice(0, 10),
       description: c.description,
-      resolution: c.resolution,
+      resolution: c.resolution ?? "",
       status,
       linkedJO: c.linkedJobOrderId
-        ? (linkedJoMap.get(c.linkedJobOrderId) ?? null)
-        : null,
+        ? (linkedJoMap.get(c.linkedJobOrderId) ?? "")
+        : "",
     };
   });
 
@@ -727,7 +742,7 @@ export async function getInsuranceReceivablesReport(): Promise<InsuranceReceivab
       (now.getTime() - inv.createdAt.getTime()) / (1000 * 60 * 60 * 24)
     );
     return {
-      insuranceCompany:
+      company:
         inv.jobOrder.vehicle.insuranceCompany ?? "Unknown Insurance",
       invoiceNumber: inv.invoiceNumber,
       customerName: `${inv.jobOrder.customer.firstName} ${inv.jobOrder.customer.lastName}`,

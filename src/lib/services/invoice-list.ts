@@ -19,7 +19,8 @@ export async function getInvoices(params: GetInvoicesParams = {}) {
     sortOrder = "desc",
   } = params;
 
-  const where: any = { deletedAt: null, isLatest: true };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma where clause built dynamically
+  const where: Record<string, any> = { deletedAt: null, isLatest: true };
 
   // Filter by payment status
   if (status && status !== "ALL") {

@@ -19,6 +19,17 @@ import {
 } from "lucide-react";
 import { cn, formatPeso, formatDate } from "@/lib/utils";
 import { DateRangePicker, type DateRange } from "@/components/ui/date-range-picker";
+import type {
+  DailySalesReport,
+  ReceivablesAgingReport,
+  JobStatusReport,
+  TechUtilizationReport,
+  ServiceRevenueReport,
+  PartsUsageReport,
+  CustomerReport,
+  WarrantyClaimsReport,
+  InsuranceReceivablesReport,
+} from "@/lib/services/reports";
 import {
   generateDailySalesAction,
   generateReceivablesAgingAction,
@@ -55,6 +66,17 @@ interface ReportDefinition {
   hasDatePicker: boolean;
   supportsCsv: boolean;
 }
+
+type ReportData =
+  | DailySalesReport
+  | ReceivablesAgingReport
+  | JobStatusReport
+  | TechUtilizationReport
+  | ServiceRevenueReport
+  | PartsUsageReport
+  | CustomerReport
+  | WarrantyClaimsReport
+  | InsuranceReceivablesReport;
 
 const REPORT_DEFINITIONS: ReportDefinition[] = [
   { type: "daily_sales", title: "Daily Sales", description: "All payments received for a specific day", icon: DollarSign, hasDateRange: false, hasDatePicker: true, supportsCsv: true },
@@ -98,8 +120,7 @@ export function ReportsClient() {
   const [selectedReport, setSelectedReport] = useState<ReportType | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [reportData, setReportData] = useState<any>(null);
+  const [reportData, setReportData] = useState<ReportData | null>(null);
   const [reportMeta, setReportMeta] = useState<{ title: string; dateInfo: string } | null>(null);
 
   // Date parameters
@@ -129,8 +150,7 @@ export function ReportsClient() {
     setReportMeta(null);
 
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let result: { success: boolean; data?: any; error?: string };
+      let result: { success: boolean; data?: Record<string, unknown>; error?: string };
 
       switch (selectedReport) {
         case "daily_sales":
@@ -167,7 +187,7 @@ export function ReportsClient() {
       if (!result.success) {
         setError(result.error ?? "Failed to generate report");
       } else {
-        setReportData(result.data);
+        setReportData(result.data as unknown as ReportData);
         // Build meta
         let dateInfo = "";
         if (selectedDef.hasDatePicker) {
@@ -194,37 +214,40 @@ export function ReportsClient() {
     if (!reportData || !selectedDef) return;
     const filename = `${selectedDef.type}_${new Date().toISOString().slice(0, 10)}.csv`;
 
-    // Flatten report data into rows for CSV
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let rows: Record<string, unknown>[] = [];
 
     switch (selectedReport) {
-      case "daily_sales":
-        rows = (reportData.payments ?? []).map((p: Record<string, unknown>) => ({
+      case "daily_sales": {
+        const d = reportData as DailySalesReport;
+        rows = (d.payments ?? []).map((p) => ({
           Time: p.time,
           "Invoice #": p.invoiceNumber,
           Customer: p.customerName,
           Vehicle: p.vehicle,
           Method: p.method,
-          Amount: typeof p.amount === "number" ? formatPeso(p.amount) : p.amount,
+          Amount: formatPeso(p.amount),
           "Received By": p.receivedBy,
         }));
         break;
-      case "receivables_aging":
-        rows = (reportData.invoices ?? []).map((inv: Record<string, unknown>) => ({
+      }
+      case "receivables_aging": {
+        const d = reportData as ReceivablesAgingReport;
+        rows = (d.invoices ?? []).map((inv) => ({
           "Invoice #": inv.invoiceNumber,
           Customer: inv.customerName,
           Vehicle: inv.vehicle,
           Date: inv.date,
-          Total: typeof inv.total === "number" ? formatPeso(inv.total) : inv.total,
-          Paid: typeof inv.paid === "number" ? formatPeso(inv.paid) : inv.paid,
-          Balance: typeof inv.balance === "number" ? formatPeso(inv.balance) : inv.balance,
+          Total: formatPeso(inv.total),
+          Paid: formatPeso(inv.paid),
+          Balance: formatPeso(inv.balance),
           "Age (days)": inv.ageDays,
           Type: inv.type,
         }));
         break;
-      case "tech_utilization":
-        rows = (reportData.technicians ?? []).map((t: Record<string, unknown>) => ({
+      }
+      case "tech_utilization": {
+        const d = reportData as TechUtilizationReport;
+        rows = (d.technicians ?? []).map((t) => ({
           Name: t.name,
           Role: t.role,
           "Available Hrs": t.availableHours,
@@ -233,42 +256,51 @@ export function ReportsClient() {
           "Overtime Hrs": t.overtimeHours,
         }));
         break;
-      case "service_revenue":
-        rows = (reportData.categories ?? []).map((c: Record<string, unknown>) => ({
+      }
+      case "service_revenue": {
+        const d = reportData as ServiceRevenueReport;
+        rows = (d.categories ?? []).map((c) => ({
           Category: c.category,
-          Revenue: typeof c.revenue === "number" ? formatPeso(c.revenue) : c.revenue,
+          Revenue: formatPeso(c.revenue),
           Jobs: c.jobCount,
-          "Avg Price": typeof c.avgPrice === "number" ? formatPeso(c.avgPrice) : c.avgPrice,
+          "Avg Price": formatPeso(c.avgPrice),
         }));
         break;
-      case "parts_usage":
-        rows = (reportData.parts ?? []).map((p: Record<string, unknown>) => ({
+      }
+      case "parts_usage": {
+        const d = reportData as PartsUsageReport;
+        rows = (d.parts ?? []).map((p) => ({
           Description: p.description,
-          "Part #": p.partNumber,
+          "Part #": p.partNumber ?? "",
           Qty: p.quantity,
-          "Total Cost": typeof p.totalCost === "number" ? formatPeso(p.totalCost) : p.totalCost,
+          "Total Cost": formatPeso(p.totalCost),
           "Times Used": p.timesUsed,
         }));
         break;
-      case "customer":
-        rows = (reportData.customers ?? []).map((c: Record<string, unknown>) => ({
+      }
+      case "customer": {
+        const d = reportData as CustomerReport;
+        rows = (d.customers ?? []).map((c) => ({
           Customer: c.name,
           Jobs: c.jobCount,
-          "Total Spend": typeof c.totalSpend === "number" ? formatPeso(c.totalSpend) : c.totalSpend,
+          "Total Spend": formatPeso(c.totalSpend),
           Type: c.customerType,
         }));
         break;
-      case "insurance_receivables":
-        rows = (reportData.receivables ?? []).map((r: Record<string, unknown>) => ({
+      }
+      case "insurance_receivables": {
+        const d = reportData as InsuranceReceivablesReport;
+        rows = (d.receivables ?? []).map((r) => ({
           Company: r.company,
           "Invoice #": r.invoiceNumber,
           Customer: r.customerName,
-          Total: typeof r.total === "number" ? formatPeso(r.total) : r.total,
-          Paid: typeof r.paid === "number" ? formatPeso(r.paid) : r.paid,
-          Balance: typeof r.balance === "number" ? formatPeso(r.balance) : r.balance,
+          Total: formatPeso(r.total),
+          Paid: formatPeso(r.paid),
+          Balance: formatPeso(r.balance),
           "Age (days)": r.ageDays,
         }));
         break;
+      }
     }
 
     downloadCSV(rows, filename);
@@ -479,27 +511,26 @@ export function ReportsClient() {
 // Report Table Component
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function ReportTable({ type, data }: { type: ReportType; data: any }) {
+function ReportTable({ type, data }: { type: ReportType; data: ReportData }) {
   switch (type) {
     case "daily_sales":
-      return <DailySalesTable data={data} />;
+      return <DailySalesTable data={data as DailySalesReport} />;
     case "receivables_aging":
-      return <ReceivablesAgingTable data={data} />;
+      return <ReceivablesAgingTable data={data as ReceivablesAgingReport} />;
     case "job_status":
-      return <JobStatusTable data={data} />;
+      return <JobStatusTable data={data as JobStatusReport} />;
     case "tech_utilization":
-      return <TechUtilizationTable data={data} />;
+      return <TechUtilizationTable data={data as TechUtilizationReport} />;
     case "service_revenue":
-      return <ServiceRevenueTable data={data} />;
+      return <ServiceRevenueTable data={data as ServiceRevenueReport} />;
     case "parts_usage":
-      return <PartsUsageTable data={data} />;
+      return <PartsUsageTable data={data as PartsUsageReport} />;
     case "customer":
-      return <CustomerReportTable data={data} />;
+      return <CustomerReportTable data={data as CustomerReport} />;
     case "warranty_claims":
-      return <WarrantyClaimsTable data={data} />;
+      return <WarrantyClaimsTable data={data as WarrantyClaimsReport} />;
     case "insurance_receivables":
-      return <InsuranceReceivablesTable data={data} />;
+      return <InsuranceReceivablesTable data={data as InsuranceReceivablesReport} />;
     default:
       return <p className="text-sm text-surface-500">Unknown report type</p>;
   }
@@ -530,17 +561,8 @@ function EmptyRows() {
 // Daily Sales
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function DailySalesTable({ data }: { data: any }) {
-  const payments: {
-    time: string;
-    invoiceNumber: string;
-    customerName: string;
-    vehicle: string;
-    method: string;
-    amount: number;
-    receivedBy: string;
-  }[] = data.payments ?? [];
+function DailySalesTable({ data }: { data: DailySalesReport }) {
+  const payments = data.payments ?? [];
 
   const methodTotals: Record<string, number> = {};
   let grandTotal = 0;
@@ -607,19 +629,8 @@ function DailySalesTable({ data }: { data: any }) {
 // Receivables Aging
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function ReceivablesAgingTable({ data }: { data: any }) {
-  const invoices: {
-    invoiceNumber: string;
-    customerName: string;
-    vehicle: string;
-    date: string;
-    total: number;
-    paid: number;
-    balance: number;
-    ageDays: number;
-    type: string;
-  }[] = data.invoices ?? [];
+function ReceivablesAgingTable({ data }: { data: ReceivablesAgingReport }) {
+  const invoices = data.invoices ?? [];
 
   return (
     <div className="overflow-x-auto">
@@ -665,16 +676,9 @@ function ReceivablesAgingTable({ data }: { data: any }) {
 // Job Status Summary
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function JobStatusTable({ data }: { data: any }) {
-  const stages: { stage: string; count: number; percentage: number }[] = data.stages ?? [];
-  const overdueJobs: {
-    jobNumber: string;
-    customerName: string;
-    vehicle: string;
-    stage: string;
-    daysOverdue: number;
-  }[] = data.overdueJobs ?? [];
+function JobStatusTable({ data }: { data: JobStatusReport }) {
+  const stages = data.stages ?? [];
+  const overdueJobs = data.overdueJobs ?? [];
 
   return (
     <div className="space-y-8">
@@ -755,16 +759,8 @@ function JobStatusTable({ data }: { data: any }) {
 // Technician Utilization
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function TechUtilizationTable({ data }: { data: any }) {
-  const technicians: {
-    name: string;
-    role: string;
-    availableHours: number;
-    loggedHours: number;
-    utilizationPct: number;
-    overtimeHours: number;
-  }[] = data.technicians ?? [];
+function TechUtilizationTable({ data }: { data: TechUtilizationReport }) {
+  const technicians = data.technicians ?? [];
 
   const totals = technicians.reduce(
     (acc, t) => ({
@@ -835,14 +831,8 @@ function TechUtilizationTable({ data }: { data: any }) {
 // Service Revenue
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function ServiceRevenueTable({ data }: { data: any }) {
-  const categories: {
-    category: string;
-    revenue: number;
-    jobCount: number;
-    avgPrice: number;
-  }[] = data.categories ?? [];
+function ServiceRevenueTable({ data }: { data: ServiceRevenueReport }) {
+  const categories = data.categories ?? [];
 
   return (
     <div className="overflow-x-auto">
@@ -878,15 +868,8 @@ function ServiceRevenueTable({ data }: { data: any }) {
 // Parts Usage
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function PartsUsageTable({ data }: { data: any }) {
-  const parts: {
-    description: string;
-    partNumber: string;
-    quantity: number;
-    totalCost: number;
-    timesUsed: number;
-  }[] = data.parts ?? [];
+function PartsUsageTable({ data }: { data: PartsUsageReport }) {
+  const parts = data.parts ?? [];
 
   const totalCost = parts.reduce((sum, p) => sum + p.totalCost, 0);
   const totalQty = parts.reduce((sum, p) => sum + p.quantity, 0);
@@ -937,16 +920,9 @@ function PartsUsageTable({ data }: { data: any }) {
 // Customer Report
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function CustomerReportTable({ data }: { data: any }) {
-  const customers: {
-    name: string;
-    jobCount: number;
-    totalSpend: number;
-    customerType: string;
-  }[] = data.customers ?? [];
-
-  const summary = data.summary ?? {};
+function CustomerReportTable({ data }: { data: CustomerReport }) {
+  const customers = data.customers ?? [];
+  const summary = data.summary ?? { totalCustomers: 0, newCustomers: 0, returningCustomers: 0, totalRevenue: 0 };
 
   return (
     <div className="space-y-6">
@@ -1017,15 +993,8 @@ function CustomerReportTable({ data }: { data: any }) {
 // Warranty Claims
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function WarrantyClaimsTable({ data }: { data: any }) {
-  const claims: {
-    date: string;
-    description: string;
-    resolution: string;
-    status: string;
-    linkedJO: string;
-  }[] = data.claims ?? [];
+function WarrantyClaimsTable({ data }: { data: WarrantyClaimsReport }) {
+  const claims = data.claims ?? [];
 
   return (
     <div className="overflow-x-auto">
@@ -1074,17 +1043,8 @@ function WarrantyClaimsTable({ data }: { data: any }) {
 // Insurance Receivables
 // ---------------------------------------------------------------------------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function InsuranceReceivablesTable({ data }: { data: any }) {
-  const receivables: {
-    company: string;
-    invoiceNumber: string;
-    customerName: string;
-    total: number;
-    paid: number;
-    balance: number;
-    ageDays: number;
-  }[] = data.receivables ?? [];
+function InsuranceReceivablesTable({ data }: { data: InsuranceReceivablesReport }) {
+  const receivables = data.receivables ?? [];
 
   return (
     <div className="overflow-x-auto">

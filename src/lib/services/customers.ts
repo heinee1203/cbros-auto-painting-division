@@ -123,7 +123,7 @@ export async function createCustomer(data: CustomerInput, userId?: string) {
 
 export async function updateCustomer(
   id: string,
-  data: Partial<CustomerInput>,
+  data: Partial<CustomerInput> & { smsOptOut?: boolean },
   userId?: string
 ) {
   return prisma.customer.update({
@@ -141,6 +141,7 @@ export async function updateCustomer(
       }),
       ...(data.notes !== undefined && { notes: data.notes || null }),
       ...(data.tags !== undefined && { tags: JSON.stringify(data.tags) }),
+      ...(data.smsOptOut !== undefined && { smsOptOut: data.smsOptOut }),
       updatedBy: userId,
     },
   });

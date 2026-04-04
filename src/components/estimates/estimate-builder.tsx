@@ -25,6 +25,7 @@ import type { EstimateLineItemGroup } from "@/types/enums";
 import { formatPeso, centavosToPesos, cn } from "@/lib/utils";
 import { LINE_ITEM_UNITS } from "@/lib/constants";
 import { EstimateSummary } from "./estimate-summary";
+import type { ApprovalStatus } from "./estimate-approval-panel";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -67,7 +68,6 @@ interface EstimateVersion {
   lineItems: LineItem[];
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 interface Props {
   estimateRequestId: string;
   version: EstimateVersion;
@@ -75,7 +75,7 @@ interface Props {
   approvalToken?: string | null;
   customerId?: string;
   vehicleId?: string;
-  approvalStatus?: any;
+  approvalStatus?: ApprovalStatus;
   currentUserRole?: string;
 }
 

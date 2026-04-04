@@ -116,10 +116,8 @@ export function IntakeAssignment({
 
         if (!cancelled && bayRes.ok) {
           const bayData = await bayRes.json();
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           setBays(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (bayData.bays ?? bayData).map((b: any) => ({
+            (bayData.bays ?? bayData).map((b: { id: string; name: string; assignments?: unknown[] }) => ({
               id: b.id,
               name: b.name,
               occupied: Array.isArray(b.assignments)

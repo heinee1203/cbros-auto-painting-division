@@ -34,7 +34,7 @@ export default async function CustomerDetailPage({ params }: Props) {
   });
 
   // Fetch scheduled follow-ups for this customer's jobs
-  const customerJobIds = customer.jobOrders.map((jo: any) => jo.id);
+  const customerJobIds = customer.jobOrders.map((jo: { id: string }) => jo.id);
   const scheduledFollowUps = await prisma.notification.findMany({
     where: {
       type: { in: ["FOLLOW_UP_SATISFACTION", "FOLLOW_UP_SURVEY", "FOLLOW_UP_MAINTENANCE", "WARRANTY_EXPIRY"] },

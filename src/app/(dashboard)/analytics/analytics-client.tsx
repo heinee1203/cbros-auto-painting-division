@@ -65,8 +65,8 @@ const formatAxisPeso = (value: number) => {
   return `₱${pesos.toFixed(0)}`;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const pesoFormatter = (value: any) =>
+// Recharts Formatter expects ValueType | undefined
+const pesoFormatter = (value: string | number | readonly (string | number)[] | undefined) =>
   formatPeso(typeof value === "number" ? value : 0);
 
 // ---------------------------------------------------------------------------

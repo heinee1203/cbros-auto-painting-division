@@ -20,7 +20,7 @@ import { can } from "@/lib/permissions";
 import type { UserRole } from "@/types/enums";
 import { formatDate } from "@/lib/utils";
 
-interface ApprovalStatus {
+export interface ApprovalStatus {
   isCheckUpOnly: boolean;
   techReview: {
     signed: boolean;

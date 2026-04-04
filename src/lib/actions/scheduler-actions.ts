@@ -18,6 +18,7 @@ import {
 } from "@/lib/validators";
 import { prisma } from "@/lib/prisma";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Server actions return various Prisma model shapes
 type ActionResult = {
   success: boolean;
   error?: string;
@@ -133,9 +134,11 @@ export async function updateAppointmentAction(id: string, input: unknown): Promi
   if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
 
   try {
-    const data: any = { ...parsed.data };
-    if (data.scheduledDate) data.scheduledDate = new Date(data.scheduledDate);
-    const appointment = await scheduler.updateAppointment(id, data);
+    const { scheduledDate, ...rest } = parsed.data;
+    const appointment = await scheduler.updateAppointment(id, {
+      ...rest,
+      ...(scheduledDate && { scheduledDate: new Date(scheduledDate) }),
+    });
     revalidatePath("/schedule/calendar");
     revalidatePath("/");
     return { success: true, data: appointment };

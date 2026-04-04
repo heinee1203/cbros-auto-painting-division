@@ -81,7 +81,7 @@ export async function toggleSmsOptOutAction(
   const session = await getSession();
   if (!session?.user) return { success: false, error: "Unauthorized" };
 
-  await updateCustomer(customerId, { smsOptOut } as any, session.user.id);
+  await updateCustomer(customerId, { smsOptOut }, session.user.id);
   revalidatePath(`/customers/${customerId}`);
   return { success: true };
 }

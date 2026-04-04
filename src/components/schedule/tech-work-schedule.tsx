@@ -125,7 +125,7 @@ export function TechWorkSchedule() {
         );
         if (!res.ok) throw new Error("Failed to fetch technicians");
         const data = await res.json();
-        const entries: TechScheduleEntry[] = (data as any[]).map((t) => ({
+        const entries: TechScheduleEntry[] = (data as Array<{ id: string; firstName: string; lastName: string; workSchedule: string | null }>).map((t) => ({
           id: t.id,
           firstName: t.firstName,
           lastName: t.lastName,

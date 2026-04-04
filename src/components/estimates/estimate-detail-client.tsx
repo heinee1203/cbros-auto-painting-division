@@ -32,6 +32,7 @@ import {
   cn,
 } from "@/lib/utils";
 import { EstimateBuilder } from "./estimate-builder";
+import type { ApprovalStatus } from "./estimate-approval-panel";
 
 // ---------------------------------------------------------------------------
 // Types — inferred from getEstimateRequestById return shape
@@ -120,7 +121,7 @@ interface EstimateRequest {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface Props {
   estimateRequest: EstimateRequest;
-  approvalStatus?: any;
+  approvalStatus?: ApprovalStatus | null;
   currentUserRole?: string;
 }
 
@@ -201,7 +202,7 @@ export function EstimateDetailClient({ estimateRequest, approvalStatus, currentU
         approvalToken={version.approvalToken}
         customerId={estimateRequest.customer.id}
         vehicleId={estimateRequest.vehicle.id}
-        approvalStatus={approvalStatus}
+        approvalStatus={approvalStatus ?? undefined}
         currentUserRole={currentUserRole}
       />
     </div>

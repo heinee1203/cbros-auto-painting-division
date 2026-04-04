@@ -43,7 +43,7 @@ interface OverviewClientProps {
     task: { name: string };
   }>;
   supplementsSummary?: { count: number; totalAmount: number };
-  activities?: { activities: Array<any>; nextCursor: string | null };
+  activities?: { activities: Array<{ id: string; type: string; title: string; description: string | null; metadata: string | null; createdAt: string; user: { firstName: string; lastName: string } }>; nextCursor: string | null };
   latestQCInspection?: {
     id: string;
     overallResult: string;
@@ -163,7 +163,7 @@ export function OverviewClient({
   const actualCost = timeEntrySummary.totalLaborCost + materialsCost;
   const efficiency = estimatedHours > 0 && actualHours > 0 ? (estimatedHours / actualHours) * 100 : 0;
   const totalTasks = jobOrder.tasks?.length ?? 0;
-  const completedTasks = jobOrder.tasks?.filter((t: any) => t.status === "COMPLETED").length ?? 0;
+  const completedTasks = jobOrder.tasks?.filter((t) => t.status === "COMPLETED").length ?? 0;
   const taskProgress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
   async function handleStartWork() {

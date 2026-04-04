@@ -74,6 +74,7 @@ export async function searchParts(
 
     // Map the response to our interface
     // Apex POS may return data in various formats, normalize here
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- External API response shape varies
     const results: ApexPartResult[] = (data.results || data.data || []).map((item: any) => ({
       id: item.id || item.product_id || "",
       sku: item.sku || "",

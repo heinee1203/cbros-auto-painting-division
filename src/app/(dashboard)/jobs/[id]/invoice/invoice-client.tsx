@@ -43,6 +43,54 @@ import PaymentHistory from "@/components/invoices/payment-history";
 // Types
 // ---------------------------------------------------------------------------
 
+interface InvoiceData {
+  id: string;
+  invoiceNumber: string;
+  billingMode: string;
+  paymentStatus: string;
+  subtotalLabor: number;
+  subtotalParts: number;
+  subtotalMaterials: number;
+  subtotalPaint: number;
+  subtotalSublet: number;
+  subtotalOther: number;
+  vatRate: number;
+  vatableAmount: number;
+  vatAmount: number;
+  discountType: string | null;
+  discountValue: number;
+  discountReason: string | null;
+  grandTotal: number;
+  totalPaid: number;
+  balanceDue: number;
+  dueDate: string | null;
+  notes: string | null;
+  shareToken: string | null;
+  invoiceType: string;
+  chargeAccountId: string | null;
+  isChargeInvoice: boolean;
+  insurancePays: number;
+  customerCopay: number;
+  estimatedTotal: number;
+  actualTotal: number;
+  createdAt: string;
+  lineItems: LineItem[];
+}
+
+interface PaymentData {
+  id: string;
+  method: string;
+  amount: number;
+  referenceNumber: string | null;
+  last4Digits: string | null;
+  approvalCode: string | null;
+  checkBank: string | null;
+  orNumber: string | null;
+  notes: string | null;
+  paidAt: string;
+  createdByUser?: { firstName: string; lastName: string } | null;
+}
+
 interface InvoiceClientProps {
   job: {
     id: string;
@@ -66,8 +114,8 @@ interface InvoiceClientProps {
       vin: string | null;
     };
   };
-  invoice: any | null;
-  payments: any[];
+  invoice: InvoiceData | null;
+  payments: PaymentData[];
   shopInfo: Record<string, string>;
   userRole: string;
   canEdit: boolean;
@@ -287,7 +335,7 @@ export default function InvoiceClient({
   function handleAddItem(group: string) {
     setError(null);
     startTransition(async () => {
-      const result = await addInvoiceLineItemAction(invoice.id, job.id, {
+      const result = await addInvoiceLineItemAction(invoice!.id, job.id, {
         group,
         description: addForm.description,
         quantity: parseFloat(addForm.quantity),
@@ -321,7 +369,7 @@ export default function InvoiceClient({
   function handleToggleBillingMode(mode: string) {
     setError(null);
     startTransition(async () => {
-      const result = await toggleBillingModeAction(invoice.id, job.id, mode);
+      const result = await toggleBillingModeAction(invoice!.id, job.id, mode);
       if (result.success) {
         router.refresh();
       } else {
@@ -337,7 +385,7 @@ export default function InvoiceClient({
         discountForm.type === "flat"
           ? pesosToCentavos(discountForm.value)
           : parseFloat(discountForm.value) * 100; // basis points
-      const result = await applyDiscountAction(invoice.id, job.id, {
+      const result = await applyDiscountAction(invoice!.id, job.id, {
         discountType: discountForm.type,
         discountValue,
         discountReason: discountForm.reason,
@@ -355,7 +403,7 @@ export default function InvoiceClient({
   function handleSaveNotes() {
     setError(null);
     startTransition(async () => {
-      const result = await updateInvoiceAction(invoice.id, job.id, {
+      const result = await updateInvoiceAction(invoice!.id, job.id, {
         notes: notes || null,
       });
       if (result.success) {
@@ -370,7 +418,7 @@ export default function InvoiceClient({
   function handleShareLink() {
     setError(null);
     startTransition(async () => {
-      const result = await generateShareLinkAction(invoice.id, job.id);
+      const result = await generateShareLinkAction(invoice!.id, job.id);
       if (result.success && result.data?.token) {
         const url = `${window.location.origin}/approve/invoice/${result.data.token}`;
         setShareUrl(url);
@@ -394,7 +442,7 @@ export default function InvoiceClient({
     const selectedAccount = chargeAccounts.find((a) => a.id === newAccountId);
 
     startTransition(async () => {
-      const result = await updateInvoiceTypeAction(invoice.id, job.id, {
+      const result = await updateInvoiceTypeAction(invoice!.id, job.id, {
         invoiceType: newType,
         chargeAccountId: newType === "CHARGE" ? newAccountId : null,
         creditTerms:
@@ -416,16 +464,16 @@ export default function InvoiceClient({
   // Discount display helpers
   // -------------------------------------------------------------------------
   function getDiscountAmount(): number {
-    if (!invoice.discountType || invoice.discountValue <= 0) return 0;
-    if (invoice.discountType === "flat") return invoice.discountValue;
+    if (!invoice!.discountType || invoice!.discountValue <= 0) return 0;
+    if (invoice!.discountType === "flat") return invoice!.discountValue;
     // percentage: discountValue is in basis points
-    return Math.round(subtotal * (invoice.discountValue / 10000));
+    return Math.round(subtotal * (invoice!.discountValue / 10000));
   }
 
   const discountAmount = getDiscountAmount();
   const discountLabel =
-    invoice.discountType === "percentage"
-      ? `Discount (${(invoice.discountValue / 100).toFixed(1)}%)`
+    invoice!.discountType === "percentage"
+      ? `Discount (${(invoice!.discountValue / 100).toFixed(1)}%)`
       : "Discount (Flat)";
 
   // -------------------------------------------------------------------------
@@ -1113,7 +1161,7 @@ export default function InvoiceClient({
                   window.open(`/view/invoice/${invoice.shareToken}`, '_blank');
                 } else {
                   startTransition(async () => {
-                    const result = await generateShareLinkAction(invoice.id, job.id);
+                    const result = await generateShareLinkAction(invoice!.id, job.id);
                     if (result.success && result.data?.token) {
                       window.open(`/view/invoice/${result.data.token}`, '_blank');
                     } else {

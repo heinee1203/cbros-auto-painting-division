@@ -84,6 +84,7 @@ export async function generateApprovalTokenAction(
 // ---------------------------------------------------------------------------
 export async function getEstimateVersionAction(
   versionId: string
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Server action returns serialized Prisma data
 ): Promise<{ success: boolean; error?: string; data?: any }> {
   const session = await getSession();
   if (!session?.user)
